@@ -199,7 +199,7 @@ test("touch: the first tap aims and shows the reach, a second tap builds", async
 });
 
 test("all ten waves play and draw, to the victory screen (bot)", async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   await boot(page, "seed=4&manual=1");
   await run(page, (h) => {
     h.game.autoplay = true;
@@ -207,10 +207,10 @@ test("all ten waves play and draw, to the victory screen (bot)", async ({ page }
   const snapAt = new Set([1, 3, 5, 8, 10]);
   const done = new Set<number>();
   for (let i = 0; i < 400; i++) {
-    await run(page, (h) => h.advance(240, 8));
+    await run(page, (h) => h.advance(600, 60)); // logic is cheap; draw only now and then (CI has no GPU)
     const [state, wave] = (await run(page, (h) => [h.game.state, h.game.wave])) as [string, number];
     if (state === "playing" && snapAt.has(wave) && !done.has(wave)) {
-      await run(page, (h) => h.advance(400, 8)); // well into the wave
+      await run(page, (h) => h.advance(400, 50)); // well into the wave
       done.add(wave);
       expect(await colourful(page, await shot(page, `2${wave === 10 ? "a" : wave}_wave${wave}`))).toBeGreaterThan(200);
     }
