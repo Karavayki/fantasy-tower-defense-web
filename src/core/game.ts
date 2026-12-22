@@ -65,6 +65,8 @@ export class Game {
   banner: { text: string; t: number; color: readonly [number, number, number] } | null = null;
   toast: { text: string; t: number } | null = null;
   lostThisWave = 0;
+  /** airships bought (not copied) this game */
+  airshipsBought = 0;
   autoplay = false;
   bot = new Bot();
   /** set by main.ts each frame: whether the sound is off (drawn on the header button) */
@@ -98,6 +100,7 @@ export class Game {
     this.banner = null;
     this.toast = null;
     this.armed = null;
+    this.airshipsBought = 0;
     this.bot = new Bot();
   }
 
@@ -215,6 +218,7 @@ export class Game {
     }
     this.gold -= TOWER_DEFS[kind].cost;
     const t = kind === "airship" ? new Airship(col, row, this.rng) : new Tower(col, row, kind);
+    if (kind === "airship") this.airshipsBought++;
     this.towers.push(t);
     this.sound("build", t.x);
     this.fx.burst("puff", t.x, t.y, 2, 8, [200, 190, 170], 60, 30, 0.6, 7);
@@ -260,6 +264,7 @@ export class Game {
     if (this.banner && (this.banner.t -= dt) <= 0) this.banner = null;
     if (this.toast && (this.toast.t -= dt) <= 0) this.toast = null;
     if (this.state === "paused") return;
+    if (this.towers.some((t) => !t.alive)) this.towers = this.towers.filter((t) => t.alive);
     if (this.autoplay) this.bot.control(this, dt);
     if (this.state === "playing") this.step(dt);
     this.fx.update(dt);
@@ -308,6 +313,7 @@ export class Game {
         this.fx.floater(e.x - 30, e.visualY - 20, "-1 life", C.lives);
         if (e.bomber) this.bomberExplode(e);
         if (this.lives === 0) {
+          this.enemies = this.enemies.filter((g) => g.alive);
           this.setState("gameover");
           this.banner = null;
           this.sound("gameover");

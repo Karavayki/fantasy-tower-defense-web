@@ -16,9 +16,7 @@ const TAU = Math.PI * 2;
 
 /** Draw with PixiJS v8 without stray lines: start every arc at its own first point. */
 export function arcStroke(g: Graphics, x: number, y: number, r: number, a0: number, a1: number, style: { width: number; color: number; alpha?: number }): void {
-  g.moveTo(x + Math.cos(a0) * r, y + Math.sin(a0) * r);
-  g.arc(x, y, r, a0, a1);
-  g.stroke(style);
+  g.moveTo(x + Math.cos(a0) * r, y + Math.sin(a0) * r).arc(x, y, r, a0, a1).stroke(style);
 }
 
 export class Renderer {
