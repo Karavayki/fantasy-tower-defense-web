@@ -36,11 +36,26 @@ and how far it reaches, and tap it again to build. Leaving the tab pauses a wave
 
 ### Sound
 
-Small, soft sound effects made in the browser with the Web Audio API (no sound files, so
-nothing to license): a shot sound for each tower, little pops for goblins, booms, a laser
-zap, a goblin horn at the start of a wave and chimes when it is cleared. Fast repeats are
-spaced out and only a few sounds start at once, so a row of machine guns stays pleasant.
-The on/off choice is kept in the browser's local storage.
+Gentle, unobtrusive sound effects made in the browser with the Web Audio API (no sound files,
+so nothing to license). They are meant to sit under the game, not on top of it, and to stay
+pleasant through a long wave:
+
+- **No arcade or 8-bit sounds.** Only soft sine and triangle tones and filtered noise; no
+  square or sawtooth waves, no "pew" sweeps, no wobbling vibrato. A touch of soft room echo
+  smooths everything.
+- **Quiet where it repeats.** Shots and hits are short, muffled taps and puffs, the quietest
+  sounds in the game; each repeat is spaced out and at most four sounds start together.
+- **Each tower has its own voice:** a pebble-like tick (machine gun), a bowstring pluck
+  (elf archer), a wooden thock (crossbow), a muffled pof (rifleman), a deep soft thump
+  (artillery), a breathy puff (airship).
+- **Moments:** a soft poof and a warm mallet note when a goblin falls, a rounded rumble for
+  blasts, a thin shimmer for a laser goblin, stones tumbling when a tower is lost, two low
+  notes when a goblin gets through, a far-off horn when a wave starts and soft bells when it
+  is cleared or the game is won.
+
+**M** or the speaker button turns sound off and on; the choice is kept in the browser's local
+storage. Browsers start audio only after the first click, tap or key press. The tests hold the
+recipes to these rules (round waveforms only, no hard starts, no wobble, quiet repeats).
 
 ## How it is built
 

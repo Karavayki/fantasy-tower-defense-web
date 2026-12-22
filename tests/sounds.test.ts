@@ -176,14 +176,18 @@ describe("the sound board", () => {
 class FakeParam {
   value = 0;
   targets: number[] = [];
+  /** [value, time] of every scheduled point */
+  points: [number, number][] = [];
   last = 0;
-  setValueAtTime(v: number, _t: number) {
+  setValueAtTime(v: number, t: number) {
     this.value = v;
     this.targets.push(v);
+    this.points.push([v, t]);
     return this;
   }
-  linearRampToValueAtTime(v: number, _t: number) {
+  linearRampToValueAtTime(v: number, t: number) {
     this.targets.push(v);
+    this.points.push([v, t]);
     this.last = v;
     return this;
   }
@@ -206,6 +210,7 @@ class FakeCtx {
   freqs: number[] = [];
   stops: number[] = [];
   sources = 0;
+  oscs: { type: string }[] = [];
   private src() {
     this.sources++;
     const ctx = this;
@@ -228,7 +233,9 @@ class FakeCtx {
       this.freqs.push(v);
       return orig(v, t);
     };
-    return Object.assign(this.src(), { type: "sine", frequency: f });
+    const o = Object.assign(this.src(), { type: "sine", frequency: f });
+    this.oscs.push(o);
+    return o;
   }
   createBufferSource() {
     return Object.assign(this.src(), { buffer: null, loop: false });
@@ -268,4 +275,49 @@ describe("every sound is short, soft and ends", () => {
       }
     });
   }
+});
+
+describe("gentle, not arcade (An's brief: no 8-bit, smooth, not nauseating)", () => {
+  it("only round waveforms: every tone is a sine or a triangle, never square or sawtooth", () => {
+    for (const name of SOUND_NAMES) {
+      const { ctx } = render(name);
+      for (const o of ctx.oscs) expect(["sine", "triangle"], `${name} uses ${o.type}`).toContain(o.type);
+    }
+  });
+
+  it("no hard starts: every layer takes at least 3 ms to rise", () => {
+    for (const name of SOUND_NAMES) {
+      const { ctx } = render(name);
+      for (const gp of ctx.gains) {
+        if (gp.points.length < 2) continue;
+        const [[, t0], [peak, t1]] = gp.points;
+        if (peak > 0.001) expect(t1 - t0, name).toBeGreaterThanOrEqual(0.003 - 1e-9);
+      }
+    }
+  });
+
+  it("no wobble: no vibrato and no wide pitch sweeps in any recipe", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync("src/audio/synth.ts", "utf8");
+    const body = src.slice(src.indexOf("export const RECIPES"), src.indexOf("export function pitchSpread"));
+    expect(body).not.toMatch(/vibrato|square|sawtooth/);
+    for (const name of SOUND_NAMES) {
+      const { ctx } = render(name);
+      // tones may glide a little (a thump settling), never sweep like a laser "pew"
+      for (const o of ctx.oscs as unknown as { frequency: FakeParam }[]) {
+        const hz = o.frequency.points.map((p) => p[0]);
+        expect(Math.max(...hz) / Math.min(...hz), name).toBeLessThan(2.1);
+      }
+    }
+  });
+
+  it("the sounds that repeat a lot are the quietest", () => {
+    const peak = (n: SoundName) => Math.max(...render(n).ctx.gains.flatMap((g) => g.targets));
+    for (const n of ["shotMg", "hit", "select", "shotAirship", "laser"] as const) expect(peak(n), n).toBeLessThanOrEqual(0.04);
+    for (const n of ["shotMg", "hit"] as const) expect(peak(n)).toBeLessThan(peak("waveClear"));
+  });
+
+  it("pitch only wanders a little between plays", () => {
+    for (const n of SOUND_NAMES) expect(pitchSpread(n)).toBeLessThanOrEqual(0.05);
+  });
 });

@@ -37,7 +37,8 @@ function envelope(v: Voice, start: number, peak: number, attack: number, dur: nu
 }
 
 interface OscOpts {
-  type?: OscillatorType;
+  /** only soft, round waveforms: no square or sawtooth (no 8-bit / arcade timbres) */
+  type?: "sine" | "triangle";
   /** pitch curve: [seconds from start, Hz], exponential between points */
   f: [number, number][];
   start?: number;
@@ -57,7 +58,7 @@ function osc(v: Voice, o: OscOpts): OscillatorNode {
   n.type = o.type ?? "sine";
   n.frequency.setValueAtTime(o.f[0][1], t0);
   for (const [dt, hz] of o.f.slice(1)) n.frequency.exponentialRampToValueAtTime(hz, t0 + dt);
-  const env = envelope(v, t0, o.peak, o.attack ?? 0.006, o.dur, o.dest ?? v.out);
+  const env = envelope(v, t0, o.peak, o.attack ?? 0.01, o.dur, o.dest ?? v.out);
   let into: AudioNode = env;
   if (o.filter) {
     const bq = ctx.createBiquadFilter();
@@ -118,184 +119,213 @@ function noise(v: Voice, o: NoiseOpts): void {
   bq.Q.value = o.filter.q ?? 1;
   bq.frequency.setValueAtTime(o.filter.f[0][1], t0);
   for (const [dt, hz] of o.filter.f.slice(1)) bq.frequency.exponentialRampToValueAtTime(hz, t0 + dt);
-  src.connect(bq).connect(envelope(v, t0, o.peak, o.attack ?? 0.004, o.dur, v.out));
+  src.connect(bq).connect(envelope(v, t0, o.peak, o.attack ?? 0.008, o.dur, v.out));
   src.start(t0, v.rnd() * 0.3);
   src.stop(t0 + o.dur + 0.02);
 }
 
 /** A soft bell: a sine with two quieter overtones that fade faster. */
 function bell(v: Voice, hz: number, start: number, dur: number, peak: number): void {
-  osc(v, { f: [[0, hz]], start, dur, peak, attack: 0.004 });
+  osc(v, { f: [[0, hz]], start, dur, peak, attack: 0.006 });
   // overtones only while they stay mellow (nothing shrill up top)
-  if (hz * 2.76 < 5000) osc(v, { f: [[0, hz * 2.76]], start, dur: dur * 0.5, peak: peak * 0.22, attack: 0.003 });
-  if (hz * 5.4 < 5000) osc(v, { f: [[0, hz * 5.4]], start, dur: dur * 0.25, peak: peak * 0.07, attack: 0.002 });
+  if (hz * 2.76 < 4500) osc(v, { f: [[0, hz * 2.76]], start, dur: dur * 0.45, peak: peak * 0.16, attack: 0.005 });
+  if (hz * 5.4 < 4500) osc(v, { f: [[0, hz * 5.4]], start, dur: dur * 0.2, peak: peak * 0.05, attack: 0.004 });
+}
+
+/** A soft wooden mallet note (like a marimba): a sine with a quick, quiet fourth harmonic. */
+function mallet(v: Voice, hz: number, start: number, dur: number, peak: number): void {
+  osc(v, { f: [[0, hz]], start, dur, peak, attack: 0.005 });
+  if (hz * 4 < 4500) osc(v, { f: [[0, hz * 4]], start, dur: dur * 0.18, peak: peak * 0.18, attack: 0.003 });
 }
 
 /** a major pentatonic ladder, in semitones */
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const semis = (hz: number, s: number) => hz * 2 ** (s / 12);
 
+/**
+ * The recipes. Rules for every sound (An's brief: gentle, polished, smooth, not arcade, no 8-bit):
+ * only sine and triangle tones and filtered noise; soft attacks; no wobbling vibrato; small
+ * pitch glides at most; the sounds that repeat a lot (shots, hits) are the quietest and shortest.
+ */
 export const RECIPES: Record<SoundName, Recipe> = {
   shotMg(v) {
-    // a soft "tk": the machine gun fires a lot, so it stays tiny
-    noise(v, { dur: 0.035, peak: 0.07, filter: { type: "bandpass", f: [[0, 2600 * v.pitch]], q: 2.5 } });
-    osc(v, { f: [[0, 900 * v.pitch], [0.03, 480 * v.pitch]], dur: 0.035, peak: 0.05 });
-    return 0.04;
+    // a muted little "tk", like a pebble on wood
+    noise(v, { dur: 0.05, peak: 0.04, attack: 0.004, filter: { type: "bandpass", f: [[0, 1700 * v.pitch]], q: 1.4 } });
+    osc(v, { f: [[0, 520 * v.pitch], [0.05, 430 * v.pitch]], dur: 0.055, peak: 0.03, attack: 0.004 });
+    return 0.06;
   },
   shotArrow(v) {
-    // a bowstring twang and a little whoosh
-    osc(v, { type: "triangle", f: [[0, 440 * v.pitch], [0.12, 300 * v.pitch]], dur: 0.14, peak: 0.12, vibrato: [32, 14], filter: { type: "lowpass", f: [[0, 2200]] } });
-    noise(v, { start: 0.02, dur: 0.12, peak: 0.04, attack: 0.03, filter: { type: "bandpass", f: [[0, 1800], [0.12, 4200]], q: 1.2 } });
-    return 0.15;
+    // a soft bowstring pluck and the breath of the arrow
+    osc(v, { type: "triangle", f: [[0, 330 * v.pitch]], dur: 0.2, peak: 0.05, attack: 0.004, filter: { type: "lowpass", f: [[0, 1400], [0.2, 600]] } });
+    noise(v, { start: 0.015, dur: 0.17, peak: 0.035, attack: 0.04, filter: { type: "bandpass", f: [[0, 1300], [0.17, 2400]], q: 0.9 } });
+    return 0.2;
   },
   shotBolt(v) {
-    // a wooden "thunk" and a heavier whoosh
-    osc(v, { type: "square", f: [[0, 180 * v.pitch], [0.06, 95 * v.pitch]], dur: 0.07, peak: 0.06, filter: { type: "lowpass", f: [[0, 700]], q: 3 } });
-    noise(v, { start: 0.015, dur: 0.14, peak: 0.05, attack: 0.03, filter: { type: "bandpass", f: [[0, 1200], [0.14, 2600]], q: 1 } });
-    return 0.16;
+    // a wooden "thock" and a low whoosh
+    noise(v, { dur: 0.06, peak: 0.06, attack: 0.004, filter: { type: "bandpass", f: [[0, 850 * v.pitch]], q: 2.5 } });
+    osc(v, { f: [[0, 190 * v.pitch], [0.1, 150 * v.pitch]], dur: 0.11, peak: 0.06, attack: 0.005 });
+    noise(v, { start: 0.02, dur: 0.15, peak: 0.028, attack: 0.04, filter: { type: "lowpass", f: [[0, 1600]], q: 0.7 } });
+    return 0.17;
   },
   shotRifle(v) {
-    // a soft "pop"
-    noise(v, { dur: 0.08, peak: 0.1, filter: { type: "lowpass", f: [[0, 2400], [0.08, 500]], q: 0.8 } });
-    osc(v, { f: [[0, 320 * v.pitch], [0.06, 130 * v.pitch]], dur: 0.07, peak: 0.08 });
-    return 0.09;
+    // a muffled, round "pof"
+    noise(v, { dur: 0.1, peak: 0.065, attack: 0.005, filter: { type: "lowpass", f: [[0, 1300], [0.1, 300]], q: 0.7 } });
+    osc(v, { f: [[0, 210 * v.pitch], [0.09, 120 * v.pitch]], dur: 0.09, peak: 0.05, attack: 0.005 });
+    return 0.1;
   },
   shotCannon(v) {
-    // a round, muffled "boomf"
-    osc(v, { f: [[0, 130 * v.pitch], [0.3, 48 * v.pitch]], dur: 0.32, peak: 0.2, attack: 0.004 });
-    noise(v, { dur: 0.22, peak: 0.08, filter: { type: "lowpass", f: [[0, 900], [0.22, 200]], q: 0.7 } });
-    return 0.32;
+    // a deep, soft thump
+    osc(v, { f: [[0, 92 * v.pitch], [0.32, 50 * v.pitch]], dur: 0.36, peak: 0.13, attack: 0.008 });
+    noise(v, { dur: 0.3, peak: 0.055, attack: 0.008, filter: { type: "lowpass", f: [[0, 520], [0.3, 140]], q: 0.7 } });
+    return 0.36;
   },
   shotAirship(v) {
-    // a bright little "pew"
-    osc(v, { type: "triangle", f: [[0, 980 * v.pitch], [0.1, 520 * v.pitch]], dur: 0.11, peak: 0.1, filter: { type: "lowpass", f: [[0, 3000]] } });
-    return 0.11;
+    // a breathy puff from up high, with a faint warm tone
+    noise(v, { dur: 0.13, peak: 0.04, attack: 0.02, filter: { type: "bandpass", f: [[0, 1100 * v.pitch]], q: 0.8 } });
+    osc(v, { f: [[0, 620 * v.pitch]], dur: 0.12, peak: 0.018, attack: 0.015 });
+    return 0.13;
   },
   hit(v) {
-    osc(v, { f: [[0, 1300 * v.pitch], [0.04, 850 * v.pitch]], dur: 0.045, peak: 0.05 });
+    // a tiny soft tap
+    osc(v, { f: [[0, 880 * v.pitch], [0.04, 780 * v.pitch]], dur: 0.05, peak: 0.032, attack: 0.004 });
     return 0.05;
   },
   boom(v) {
-    noise(v, { dur: 0.55, peak: 0.13, attack: 0.005, filter: { type: "lowpass", f: [[0, 1400], [0.55, 180]], q: 0.7 } });
-    osc(v, { f: [[0, 95 * v.pitch], [0.4, 38 * v.pitch]], dur: 0.45, peak: 0.16, attack: 0.004 });
-    return 0.55;
+    // a rounded, distant rumble
+    noise(v, { dur: 0.6, peak: 0.09, attack: 0.012, filter: { type: "lowpass", f: [[0, 900], [0.6, 120]], q: 0.6 } });
+    osc(v, { f: [[0, 70 * v.pitch], [0.5, 42 * v.pitch]], dur: 0.5, peak: 0.11, attack: 0.01 });
+    return 0.6;
   },
   pop(v) {
-    // a goblin falls: a cute "bloop", a touch higher now and then
-    const k = v.pitch * (1 + ((v.step % 5) * 0.03));
-    osc(v, { f: [[0, 420 * k], [0.07, 980 * k]], dur: 0.09, peak: 0.12, attack: 0.004 });
-    bell(v, 1568 * k, 0.05, 0.14, 0.025);
-    return 0.19;
+    // a goblin falls: a soft "poof" and one warm mallet note from a gentle scale
+    noise(v, { dur: 0.15, peak: 0.04, attack: 0.012, filter: { type: "lowpass", f: [[0, 1500], [0.15, 400]], q: 0.7 } });
+    mallet(v, semis(523, PENTA[v.step % 5]) * v.pitch, 0.01, 0.28, 0.045);
+    return 0.29;
   },
   bomberBlast(v) {
-    // a big pink "fwump" with a sparkle on top
-    noise(v, { dur: 0.5, peak: 0.12, filter: { type: "lowpass", f: [[0, 1800], [0.5, 250]], q: 0.9 } });
-    osc(v, { f: [[0, 160 * v.pitch], [0.35, 55 * v.pitch]], dur: 0.38, peak: 0.15 });
-    bell(v, 1319, 0.03, 0.3, 0.035);
-    return 0.5;
+    // a soft, heavy "whump" with a low glow of a bell
+    noise(v, { dur: 0.55, peak: 0.09, attack: 0.012, filter: { type: "lowpass", f: [[0, 1100], [0.55, 180]], q: 0.7 } });
+    osc(v, { f: [[0, 105 * v.pitch], [0.4, 56 * v.pitch]], dur: 0.42, peak: 0.12, attack: 0.01 });
+    bell(v, 659, 0.04, 0.45, 0.025);
+    return 0.55;
   },
   laser(v) {
-    // a quick downward zap, kept soft with a band filter
-    osc(v, { type: "sawtooth", f: [[0, 1900 * v.pitch], [0.17, 420 * v.pitch]], dur: 0.18, peak: 0.07, filter: { type: "bandpass", f: [[0, 1600]], q: 1.4 } });
-    osc(v, { f: [[0, 2400 * v.pitch], [0.15, 700 * v.pitch]], dur: 0.15, peak: 0.03 });
-    return 0.18;
+    // a thin shimmer of light, not a "pew"
+    noise(v, { dur: 0.24, peak: 0.035, attack: 0.035, filter: { type: "bandpass", f: [[0, 3000], [0.24, 1700]], q: 2 } });
+    osc(v, { f: [[0, 1180 * v.pitch], [0.22, 990 * v.pitch]], dur: 0.22, peak: 0.022, attack: 0.03 });
+    return 0.24;
   },
   towerLost(v) {
-    // stones tumbling down
-    noise(v, { dur: 0.5, peak: 0.1, attack: 0.01, filter: { type: "bandpass", f: [[0, 900], [0.5, 220]], q: 1.4 } });
-    for (let i = 0; i < 4; i++) noise(v, { start: 0.06 + i * 0.09, dur: 0.05, peak: 0.07 - i * 0.012, filter: { type: "bandpass", f: [[0, 600 + v.rnd() * 500]], q: 4 } });
-    osc(v, { f: [[0, 110], [0.3, 60]], dur: 0.3, peak: 0.1 });
-    return 0.5;
+    // stones tumbling down, softly
+    noise(v, { dur: 0.55, peak: 0.08, attack: 0.015, filter: { type: "bandpass", f: [[0, 800], [0.55, 200]], q: 1.2 } });
+    for (let i = 0; i < 4; i++) noise(v, { start: 0.06 + i * 0.1, dur: 0.06, peak: 0.05 - i * 0.008, filter: { type: "bandpass", f: [[0, 500 + v.rnd() * 400]], q: 3 } });
+    osc(v, { f: [[0, 100], [0.3, 62]], dur: 0.32, peak: 0.08, attack: 0.01 });
+    return 0.55;
   },
   airshipBoom(v) {
-    noise(v, { dur: 0.7, peak: 0.14, attack: 0.005, filter: { type: "lowpass", f: [[0, 2000], [0.7, 160]], q: 0.7 } });
-    osc(v, { f: [[0, 110 * v.pitch], [0.5, 36 * v.pitch]], dur: 0.55, peak: 0.17 });
+    noise(v, { dur: 0.7, peak: 0.1, attack: 0.015, filter: { type: "lowpass", f: [[0, 1300], [0.7, 140]], q: 0.6 } });
+    osc(v, { f: [[0, 82 * v.pitch], [0.55, 40 * v.pitch]], dur: 0.6, peak: 0.13, attack: 0.01 });
     return 0.7;
   },
   airshipClone(v) {
-    // magic: a sparkly rising run
-    for (let k = 0; k < 5; k++) bell(v, semis(1047, PENTA[k + 1]), k * 0.05, 0.3, 0.05);
-    return 0.2 + 0.3;
+    // a little sparkle of soft bells
+    for (let k = 0; k < 4; k++) bell(v, semis(784, PENTA[k + 1]), k * 0.07, 0.4, 0.035);
+    return 0.21 + 0.4;
   },
   leak(v) {
-    // a goblin got through: a soft low "uh-oh"
-    const lp = { type: "lowpass" as BiquadFilterType, f: [[0, 1400]] as [number, number][] };
-    osc(v, { type: "triangle", f: [[0, 392]], dur: 0.13, peak: 0.12, attack: 0.01, filter: lp });
-    osc(v, { type: "triangle", f: [[0, 294], [0.2, 280]], start: 0.15, dur: 0.24, peak: 0.12, attack: 0.01, filter: lp });
-    return 0.39;
+    // a goblin got through: two low mallet notes, going down
+    mallet(v, 392, 0, 0.3, 0.07);
+    mallet(v, 294, 0.16, 0.42, 0.07);
+    return 0.58;
   },
   build(v) {
-    // a wooden knock and a small bright bell
-    noise(v, { dur: 0.04, peak: 0.12, filter: { type: "bandpass", f: [[0, 1300]], q: 4 } });
-    osc(v, { f: [[0, 240], [0.08, 160]], dur: 0.09, peak: 0.1 });
-    bell(v, 1175, 0.06, 0.3, 0.05);
-    return 0.36;
+    // a wooden knock and a small warm bell
+    noise(v, { dur: 0.05, peak: 0.08, attack: 0.004, filter: { type: "bandpass", f: [[0, 1100]], q: 3 } });
+    osc(v, { f: [[0, 220], [0.1, 180]], dur: 0.11, peak: 0.07, attack: 0.005 });
+    bell(v, 988, 0.07, 0.38, 0.035);
+    return 0.45;
   },
   nope(v) {
-    osc(v, { type: "triangle", f: [[0, 260]], dur: 0.07, peak: 0.09, filter: { type: "lowpass", f: [[0, 1200]] } });
-    osc(v, { type: "triangle", f: [[0, 220]], start: 0.09, dur: 0.09, peak: 0.09, filter: { type: "lowpass", f: [[0, 1200]] } });
-    return 0.18;
+    // two soft low taps
+    mallet(v, 262, 0, 0.12, 0.06);
+    mallet(v, 233, 0.11, 0.16, 0.06);
+    return 0.27;
   },
   select(v) {
-    osc(v, { f: [[0, 1100], [0.03, 1250]], dur: 0.04, peak: 0.06 });
-    return 0.04;
+    osc(v, { f: [[0, 1046]], dur: 0.07, peak: 0.032, attack: 0.004 });
+    return 0.06;
   },
   waveStart(v) {
-    // a short goblin horn
-    const lp = { type: "lowpass" as BiquadFilterType, f: [[0, 600], [0.2, 1500], [0.6, 700]] as [number, number][], q: 2 };
-    osc(v, { type: "sawtooth", f: [[0, 196], [0.05, 220]], dur: 0.62, peak: 0.07, attack: 0.05, vibrato: [5, 3], filter: lp });
-    osc(v, { type: "sawtooth", f: [[0, 293], [0.05, 330]], start: 0.02, dur: 0.6, peak: 0.04, attack: 0.05, filter: lp });
-    return 0.64;
+    // a far-off horn: two mellow notes, a fifth apart, swelling in and out
+    const lp = { type: "lowpass" as BiquadFilterType, f: [[0, 520], [0.35, 900], [0.8, 500]] as [number, number][], q: 0.7 };
+    osc(v, { type: "triangle", f: [[0, 196]], dur: 0.85, peak: 0.08, attack: 0.12, filter: lp });
+    osc(v, { type: "triangle", f: [[0, 294]], start: 0.06, dur: 0.79, peak: 0.05, attack: 0.12, filter: lp });
+    return 0.85;
   },
   waveClear(v) {
-    [784, 988, 1175, 1568].forEach((hz, i) => bell(v, hz, i * 0.08, i === 3 ? 0.55 : 0.3, 0.065));
-    return 0.24 + 0.55;
+    [784, 988, 1175, 1568].forEach((hz, i) => bell(v, hz, i * 0.1, i === 3 ? 0.7 : 0.4, 0.05));
+    return 0.3 + 0.7;
   },
   pause(v) {
-    osc(v, { f: [[0, 660], [0.08, 440]], dur: 0.1, peak: 0.07 });
-    return 0.1;
+    mallet(v, 659, 0, 0.14, 0.04);
+    mallet(v, 523, 0.07, 0.18, 0.04);
+    return 0.25;
   },
   unpause(v) {
-    osc(v, { f: [[0, 440], [0.08, 660]], dur: 0.1, peak: 0.07 });
-    return 0.1;
+    mallet(v, 523, 0, 0.14, 0.04);
+    mallet(v, 659, 0.07, 0.18, 0.04);
+    return 0.25;
   },
   gameover(v) {
     // a gentle "oh well", not a fail buzzer
-    const lp = { type: "lowpass" as BiquadFilterType, f: [[0, 1800]] as [number, number][] };
-    [392, 330, 262].forEach((hz, i) =>
-      osc(v, { type: "triangle", f: [[0, hz]], start: i * 0.22, dur: i === 2 ? 0.6 : 0.3, peak: 0.1, attack: 0.02, vibrato: i === 2 ? [5, 4] : undefined, filter: lp }),
-    );
-    return 0.44 + 0.6;
+    const lp = { type: "lowpass" as BiquadFilterType, f: [[0, 1300]] as [number, number][] };
+    [392, 330, 262].forEach((hz, i) => osc(v, { type: "triangle", f: [[0, hz]], start: i * 0.24, dur: i === 2 ? 0.7 : 0.34, peak: 0.08, attack: 0.03, filter: lp }));
+    return 0.48 + 0.7;
   },
   victory(v) {
-    // a happy fanfare
-    const notes = [523, 659, 784, 1047, 784, 1047, 1319];
-    notes.forEach((hz, i) => bell(v, hz, i * 0.1, i === notes.length - 1 ? 0.8 : 0.3, 0.07));
-    return 0.6 + 0.8;
+    // a warm, rising run of bells
+    const notes = [523, 659, 784, 1047, 1319];
+    notes.forEach((hz, i) => bell(v, hz, i * 0.11, i === notes.length - 1 ? 0.85 : 0.4, 0.055));
+    return 0.44 + 0.85;
   },
 };
 
-/** How much each sound's pitch may wander between plays. */
+/** How much each sound's pitch may wander between plays (a little keeps repeats from grating). */
 export function pitchSpread(name: SoundName): number {
   switch (name) {
-    case "waveStart":
-    case "waveClear":
-    case "pause":
-    case "unpause":
-    case "gameover":
-    case "victory":
-    case "airshipClone":
-    case "leak":
-    case "build":
-    case "nope":
-    case "select":
-      return 0; // tunes stay in tune
     case "shotMg":
-      return 0.12;
+    case "shotArrow":
+    case "shotBolt":
+    case "shotRifle":
+    case "shotCannon":
+    case "shotAirship":
+    case "hit":
+    case "boom":
+    case "laser":
+    case "towerLost":
+    case "airshipBoom":
+    case "bomberBlast":
+      return 0.04;
     default:
-      return 0.07;
+      return 0; // tunes stay in tune
   }
 }
+
+/** A short, soft room for the sounds to sit in: decaying noise as an impulse response. */
+function roomImpulse(ctx: BaseAudioContext): AudioBuffer {
+  const len = Math.floor(ctx.sampleRate * 0.9);
+  const b = ctx.createBuffer(2, len, ctx.sampleRate);
+  let seed = 7;
+  for (let ch = 0; ch < 2; ch++) {
+    const d = b.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      d[i] = (seed / 0x3fffffff - 1) * (1 - i / len) ** 3;
+    }
+  }
+  return b;
+}
+
 /** The shared output: master volume, a gentle compressor and a soft top end. */
 export function masterChain(ctx: BaseAudioContext, volume: number): GainNode {
   const master = ctx.createGain();
@@ -308,8 +338,15 @@ export function masterChain(ctx: BaseAudioContext, volume: number): GainNode {
   comp.release.value = 0.15;
   const soft = ctx.createBiquadFilter();
   soft.type = "lowpass";
-  soft.frequency.value = 7000;
-  master.connect(comp).connect(soft).connect(ctx.destination);
+  soft.frequency.value = 6000;
+  master.connect(comp);
+  // a touch of room: everything sounds softer and less "in your face"
+  const room = ctx.createConvolver();
+  room.buffer = roomImpulse(ctx);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.16;
+  master.connect(room).connect(wet).connect(comp);
+  comp.connect(soft).connect(ctx.destination);
   return master;
 }
 

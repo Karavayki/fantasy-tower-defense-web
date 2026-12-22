@@ -30,7 +30,7 @@ The rules, numbers and look follow the pygame original. Everything below is a de
 
 ## Additions
 
-- Pause (P, Esc or the button), restart from the pause screen, sound effects and a mute button.
+- Pause (P, Esc or the button), restart from the pause screen, gentle sound effects (see the README) and a mute button.
 - Touch play: tap once to see where a tower goes and how far it reaches, tap again to build.
 - A short how-to box before the first wave; a banner when a new kind of goblin first appears;
   a "Need 25 more gold" style message when a build is refused.

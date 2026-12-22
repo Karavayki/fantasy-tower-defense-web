@@ -6,17 +6,17 @@ import type { SoundCue, SoundName } from "../core/sounds";
 
 /** Seconds before the same sound may play again. */
 export const COOLDOWN: Record<SoundName, number> = {
-  shotMg: 0.11,
-  shotArrow: 0.12,
-  shotBolt: 0.12,
-  shotRifle: 0.1,
-  shotCannon: 0.25,
-  shotAirship: 0.15,
-  hit: 0.08,
+  shotMg: 0.16,
+  shotArrow: 0.15,
+  shotBolt: 0.15,
+  shotRifle: 0.14,
+  shotCannon: 0.3,
+  shotAirship: 0.2,
+  hit: 0.12,
   boom: 0.2,
-  pop: 0.06,
+  pop: 0.09,
   bomberBlast: 0.3,
-  laser: 0.2,
+  laser: 0.3,
   towerLost: 0.3,
   airshipBoom: 0.3,
   airshipClone: 0.5,
@@ -50,7 +50,7 @@ export const PRIORITY: ReadonlySet<SoundName> = new Set<SoundName>([
 ]);
 
 /** At most this many sounds may start inside CROWD_WINDOW seconds. */
-export const CROWD_MAX = 6;
+export const CROWD_MAX = 4;
 export const CROWD_WINDOW = 0.4;
 
 export interface MuteStore {

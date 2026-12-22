@@ -336,8 +336,10 @@ test("every sound renders in the browser: audible, soft and short", async ({ pag
   }
   // frequent sounds are the quietest: a machine gun tick never beats a wave fanfare
   expect(res.shotMg.peak).toBeLessThan(res.waveClear.peak * 1.5);
+  // shots and hits are kept deliberately quiet (they repeat a lot), but none gets lost
   const peaks = ALL_SOUNDS.map((n) => res[n].peak);
-  expect(Math.max(...peaks) / Math.min(...peaks), "loudest vs quietest").toBeLessThan(10);
+  expect(Math.max(...peaks) / Math.min(...peaks), "loudest vs quietest").toBeLessThan(12);
+  expect(Math.max(...peaks), "nothing loud").toBeLessThan(0.25);
 });
 
 test("sounds play on real input; M and the sound button mute them (remembered after a reload)", async ({ page }) => {
