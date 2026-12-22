@@ -1,0 +1,40 @@
+name: Check the live site
+
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write # only to push screenshots to the live-shots branch
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests against https://karavayki.github.io/fantasy-tower-defense-web/
+        run: npm run e2e
+        env:
+          BASE_URL: https://karavayki.github.io/fantasy-tower-defense-web/
+      - name: Save screenshots to the live-shots branch
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d e2e-shots ] || exit 0
+          mkdir -p /tmp/shots && cp -r e2e-shots/. /tmp/shots/
+          cd /tmp/shots
+          git init -q && git checkout -q -b live-shots
+          git add -A
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "Live site screenshots"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" live-shots

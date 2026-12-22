@@ -65,6 +65,8 @@ export class Renderer {
     this.clock += dt;
     const p = this.p;
     p.begin();
+    // free text images retired last frame (never mid-frame: the frame's sprites may still use them)
+    this.text.collect();
     p.sprite(this.board, 0, 0, { scale: 1 / SCALE });
     this.drawGround(game);
     this.drawObjects(game);
@@ -77,7 +79,6 @@ export class Renderer {
     this.drawPanel(game);
     this.drawMessages(game);
     this.drawOverlay(game);
-    this.text.collect();
   }
 
   // --- the field ----------------------------------------------------------------------
@@ -412,11 +413,11 @@ export class Renderer {
       const lines = this.touch
         ? ["1. Tap a tower on the right.", "2. Tap a grass tile twice to build.", "3. Tap Start Wave."]
         : ["1. Pick a tower on the right (or press 1-6).", "2. Click a grass tile to build it.", "3. Press Start Wave (or Space)."];
-      const g = this.p.gfx([10, 58, 330, 80]);
-      g.roundRect(12, 60, 326, 74, 8).fill({ color: 0x0c0c1e, alpha: 0.75 });
-      g.roundRect(12, 60, 326, 74, 8).stroke({ width: 1, color: 0xffffff, alpha: 0.25 });
-      this.label("Stop the goblins reaching the gate!", 24, 66, 13, { bold: true, color: C.gold });
-      lines.forEach((l, i) => this.label(l, 24, 86 + i * 15, 12, { color: [220, 220, 235] }));
+      const g = this.p.gfx([8, 56, 304, 76]);
+      g.roundRect(10, 58, 300, 72, 8).fill({ color: 0x0c0c1e, alpha: 0.78 });
+      g.roundRect(10, 58, 300, 72, 8).stroke({ width: 1, color: 0xffffff, alpha: 0.25 });
+      this.label("Stop the goblins reaching the gate!", 20, 63, 13, { bold: true, color: C.gold });
+      lines.forEach((l, i) => this.label(l, 20, 83 + i * 15, 12, { color: [220, 220, 235] }));
     }
     if (game.banner) {
       const b = game.banner;
@@ -457,7 +458,7 @@ export class Renderer {
     this.label(`Goblins slain: ${game.score}`, cx, cy + 2, 24, { align: 0.5, bold: true, color: C.gold, alpha: fade });
     this.label(win ? `Lives left: ${game.lives} of 20` : `You reached wave ${game.wave} of ${TOTAL_WAVES}`, cx, cy + 34, 18, { align: 0.5, color: C.lightGray, alpha: fade });
     if (game.stateT > 0.5) this.button(OVERLAY_MAIN, this.touch ? "Play again" : "Play again  [R]", win ? [200, 150, 30] : [36, 170, 54], 0.6 + 0.4 * Math.sin(this.clock * 3), 18);
-    if (win) for (let i = 0; i < 3; i++) this.put("glow", cx + Math.sin(this.clock * 1.3 + i * 2.1) * 300, cy - 130 + Math.cos(this.clock * 1.7 + i) * 40, { scale: 0.6, blend: "add", alpha: 0.5, tint: 0xffe080 });
+    if (win) for (let i = 0; i < 3; i++) this.put("glow", cx + Math.sin(this.clock * 1.3 + i * 2.1) * 230, cy - 130 + Math.cos(this.clock * 1.7 + i) * 40, { scale: 0.6, blend: "add", alpha: 0.5, tint: 0xffe080 });
   }
 }
 
