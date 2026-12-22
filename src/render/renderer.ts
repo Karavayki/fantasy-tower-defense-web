@@ -389,7 +389,12 @@ export class Renderer {
     const lines = this.wrap(d.desc, 12, r.x + r.w - tx - 4);
     lines.slice(0, 2).forEach((l, i) => this.label(l, tx, r.y + 41 + i * 14, 12, { color: can ? C.lightGray : C.gray }));
     const kills = game.killsByKind[kind];
-    this.label(`Dmg ${d.damage}  Rng ${d.range}${kills ? `  ${kills}k` : ""}`, tx, r.y + 71, 12, { color: can ? C.cyan : [70, 130, 130] });
+    this.label(`Dmg ${d.damage}  Rng ${d.range}`, tx, r.y + 71, 12, { color: can ? C.cyan : [70, 130, 130] });
+    if (kills) {
+      // goblins this kind of tower has slain (a head and a number, right-aligned)
+      const t = this.label(`${kills}`, r.x + r.w - 6, r.y + 71, 12, { align: 1, bold: true, color: [200, 230, 200] });
+      this.put("head", r.x + r.w - 12 - t.w, r.y + 78, { scale: 0.5 });
+    }
   }
 
   /** Break text into lines that fit `width` pixels (by words, unlike the original's fixed cut). */

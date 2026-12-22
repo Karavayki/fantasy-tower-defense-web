@@ -35,7 +35,7 @@ The rules, numbers and look follow the pygame original. Everything below is a de
 - A short how-to box before the first wave; a banner when a new kind of goblin first appears;
   a "Need 25 more gold" style message when a build is refused.
 - A cave where the goblins come from and a gate they are heading for.
-- Hovering a built tower shows its reach and its kills; the panel's kill count per tower kind
+- Hovering a built tower shows its reach and its kills; the panel's kill count (a goblin head and a number) per tower kind
   keeps counting after a tower is destroyed.
 - Effects: muzzle flashes, sparks, smoke, scorch marks, falling debris, floating gold.
 
