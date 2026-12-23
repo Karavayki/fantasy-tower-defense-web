@@ -1,5 +1,7 @@
 # Fantasy Tower Defense (browser edition)
 
+**Play it at https://karavayki.github.io/fantasy-tower-defense-web/** (mouse or touch).
+
 A browser port of **Fantasy Tower Defense**, the isometric pygame game: build towers on a
 20 x 15 board and stop ten waves of goblins (walkers, flyers, laser goblins and pink bombers)
 from reaching the gate. Written in TypeScript with [PixiJS](https://pixijs.com/) (WebGL) and
