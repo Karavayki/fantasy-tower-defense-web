@@ -20,7 +20,7 @@ interface Hooks {
     autoplay: boolean;
     stateT: number;
     towers: { kind: string; col: number; row: number; alive: boolean }[];
-    enemies: unknown[];
+    enemies: { speed: number; progress: number; detour: unknown[] }[];
     armed: unknown;
     toast: { text: string } | null;
     tryPlace(c: number, r: number, k: string): boolean;
