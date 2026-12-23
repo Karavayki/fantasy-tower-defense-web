@@ -1,6 +1,6 @@
 /** Rules, one by one: building, input, waves, goblins, towers, shots, bombers, lasers, airships. */
 import { describe, expect, it } from "vitest";
-import { BOMBER_EVERY, PANEL_X, SPAWN_INTERVAL, STARTING_GOLD, STARTING_LIVES, TOTAL_WAVES, TOWER_DEFS, TOWER_KEYS, waveConfig } from "../src/core/config";
+import { BOMBER_EVERY, PACE, PANEL_X, SPAWN_INTERVAL, STARTING_GOLD, STARTING_LIVES, TOTAL_WAVES, TOWER_DEFS, TOWER_KEYS, waveConfig } from "../src/core/config";
 import { Airship, Enemy, FLY_HEIGHT, MAX_JUMP, Projectile, TUNING, Tower, segPointDist } from "../src/core/entities";
 import { MAX_PARTICLES } from "../src/core/fx";
 import { Game, MAX_AIRSHIPS } from "../src/core/game";
@@ -215,16 +215,18 @@ describe("waves", () => {
       for (let w = 1; w <= 6; w++) {
         g.startNextWave();
         counts[w] ??= { flyer: 0, laser: 0 };
+        // count each goblin as it appears: fast ones leave before the last one spawns
+        const seen = new Set<number>();
         while (g.toSpawn > 0) {
           g.update(DT);
           for (const e of g.enemies) {
+            if (seen.has(e.id)) continue;
+            seen.add(e.id);
             if (e.laser) expect(e.bomber).toBe(false);
             if (e.laser) expect(e.kind).toBe("walker");
+            if (e.kind === "flyer") counts[w].flyer++;
+            if (e.laser) counts[w].laser++;
           }
-        }
-        for (const e of g.enemies) {
-          if (e.kind === "flyer") counts[w].flyer++;
-          if (e.laser) counts[w].laser++;
         }
         g.enemies = [];
         g.state = "build";
@@ -245,12 +247,16 @@ describe("waves", () => {
       g.wave = 6;
       g.lives = 999;
       g.startNextWave();
-      while (g.toSpawn > 0) g.update(DT);
-      for (const e of g.enemies) {
+      const all = new Map<number, Enemy>();
+      while (g.toSpawn > 0) {
+        g.update(DT);
+        for (const e of g.enemies) all.set(e.id, e);
+      }
+      for (const e of all.values()) {
         if (e.kind === "flyer") {
-          expect([e.maxHp, e.speed, e.reward]).toEqual([Math.trunc(cfg.hp * 0.8), Math.trunc(cfg.speed * cfg.flyerSpeedMult), cfg.reward + 2]);
+          expect([e.maxHp, e.speed, e.reward]).toEqual([Math.trunc(cfg.hp * 0.8), Math.trunc(cfg.speed * cfg.flyerSpeedMult) * PACE.goblinSpeed, cfg.reward + 2]);
           checked++;
-        } else if (e.laser) expect([e.maxHp, e.speed, e.reward]).toEqual([cfg.hp, Math.trunc(cfg.speed * cfg.walkerSpeedMult), cfg.reward + 2]);
+        } else if (e.laser) expect([e.maxHp, e.speed, e.reward]).toEqual([cfg.hp, Math.trunc(cfg.speed * cfg.walkerSpeedMult) * PACE.goblinSpeed, cfg.reward + 2]);
         else expect([e.maxHp, e.reward]).toEqual([cfg.hp, cfg.reward]);
       }
     }
@@ -426,7 +432,7 @@ describe("towers and shots", () => {
     expect(t.inRange(e)).toBe(false);
   });
 
-  it("fires at its rate: a machine gun 1 + 5.4 / 0.18 times in 5.4 s", () => {
+  it("fires at its rate: a machine gun 1 + 5.4 / (0.18 / towerRate) times in 5.4 s", () => {
     const g = rich();
     const t = place(g, 7, 4, "machine_gun");
     quietWave(g);
@@ -440,8 +446,11 @@ describe("towers and shots", () => {
       if (g.projectiles.length > before) shots++;
     }
     expect(n0).toBe(0);
-    expect(shots).toBeGreaterThanOrEqual(29);
-    expect(shots).toBeLessThanOrEqual(31);
+    // the cooldown runs out on a whole logic step
+    const period = Math.ceil(TOWER_DEFS.machine_gun.fireRate / PACE.towerRate / DT - 1e-9) * DT;
+    const expected = 1 + 5.4 / period;
+    expect(shots).toBeGreaterThanOrEqual(Math.floor(expected) - 1);
+    expect(shots).toBeLessThanOrEqual(Math.ceil(expected) + 1);
   });
 
   it("a kill pays the reward once, counts for the tower and its kind", () => {
@@ -795,3 +804,88 @@ describe("the game as a whole", () => {
     expect(g.killsByKind.rifleman).toBe(1);
   });
 });
+
+describe("pace (faster than the original)", () => {
+  it("every goblin of every wave moves at least 3 times the original's speed", () => {
+    expect(PACE.goblinSpeed).toBeGreaterThanOrEqual(3);
+    for (let w = 1; w <= TOTAL_WAVES; w++) {
+      const cfg = waveConfig(w);
+      const g = new Game(w);
+      g.wave = w - 1;
+      g.lives = 9999;
+      g.startNextWave();
+      const all = new Map<number, Enemy>();
+      while (g.toSpawn > 0) {
+        g.update(DT);
+        for (const e of g.enemies) all.set(e.id, e);
+      }
+      expect(all.size).toBe(cfg.count);
+      for (const e of all.values()) {
+        const original = Math.trunc(cfg.speed * (e.kind === "flyer" ? cfg.flyerSpeedMult : cfg.walkerSpeedMult));
+        expect(e.speed).toBe(original * PACE.goblinSpeed);
+        expect(e.speed).toBeGreaterThanOrEqual(3 * original);
+      }
+    }
+  });
+
+  it("a first-wave goblin crosses the board in under 11 s (the road alone took 25 s in the original)", () => {
+    const g = new Game(1);
+    g.lives = 9999;
+    g.startNextWave();
+    let t = 0;
+    while (g.lives === 9999 && t < 30) {
+      g.update(DT);
+      if (g.enemies.length || t > 0) t += DT; // from the moment the first goblin appears
+    }
+    expect(g.lives).toBeLessThan(9999);
+    expect(t).toBeLessThan(11);
+  });
+
+  it("knows where a goblin on the road will be", () => {
+    const rng = new Rng(3);
+    const e = new Enemy({ hp: 10, speed: 150, reward: 1 }, rng);
+    expect(e.predict(0)).toEqual([e.x, e.y]);
+    for (const t of [0.5, 2, 4]) {
+      const [x, y] = e.predict(t);
+      const [ex, ey] = onRoad(150 * t);
+      expect(x).toBeCloseTo(ex, 6);
+      expect(y).toBeCloseTo(ey, 6);
+    }
+    expect(e.predict(1e6)).toEqual(PATH_PX[PATH_PX.length - 1]);
+  });
+
+  it("a crossbow leads a fast goblin, so the straight bolt still hits it", () => {
+    const cfg = waveConfig(8);
+    const speed = Math.trunc(cfg.speed * cfg.walkerSpeedMult) * PACE.goblinSpeed;
+    let hits = 0;
+    let naiveHits = 0;
+    for (const along of [300, 420, 540, 660]) {
+      for (const lead of [true, false]) {
+        const g = rich();
+        quietWave(g);
+        const e = goblin(g, ...onRoad(along), { hp: 1000, speed });
+        // put it on the road properly so it walks on from here
+        e.waypointIdx = PATH_PX.findIndex((_, i) => i > 0 && onRoadLength(i) >= along) - 1;
+        e.progress = along;
+        e.detour = [];
+        const p = new Projectile(e.x + 60, e.y - 90, e, TOWER_DEFS.crossbow, "crossbow", null);
+        if (!lead) {
+          const d = Math.hypot(e.x - p.x, e.visualY - p.y);
+          p.vx = (e.x - p.x) / d;
+          p.vy = (e.visualY - p.y) / d;
+        }
+        g.projectiles.push(p);
+        run(g, 1);
+        if (e.hp < 1000) lead ? hits++ : naiveHits++;
+      }
+    }
+    expect(hits).toBe(4);
+    expect(naiveHits).toBeLessThan(hits);
+  });
+});
+
+function onRoadLength(i: number): number {
+  let n = 0;
+  for (let k = 1; k <= i; k++) n += Math.hypot(PATH_PX[k][0] - PATH_PX[k - 1][0], PATH_PX[k][1] - PATH_PX[k - 1][1]);
+  return n;
+}

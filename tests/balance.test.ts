@@ -1,7 +1,9 @@
 /**
  * Difficulty guard rails, played by the bot (src/core/bot.ts). The same bot was run on the
  * original pygame game for comparison (see PORT_NOTES.md): the port is a little kinder, mostly
- * because towers' shots now always catch the fast goblins of the last waves.
+ * because towers' shots now always catch the fast goblins of the last waves. These run at the
+ * game's real pace (PACE in src/core/config.ts: goblins 3 times faster, towers firing 1.4 times
+ * as often), so a speed-up that made the game unwinnable or too easy fails here.
  */
 import { describe, expect, it } from "vitest";
 import { Bot } from "../src/core/bot";

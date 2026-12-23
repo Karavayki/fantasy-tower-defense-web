@@ -109,6 +109,14 @@ export const STARTING_GOLD = 200;
 export const STARTING_LIVES = 20;
 export const TOTAL_WAVES = 10;
 export const SPAWN_INTERVAL = 1.2;
+/**
+ * Pace knobs on top of the original's numbers (waveConfig keeps the original formula).
+ * goblinSpeed: every goblin moves this many times faster than in the original, which felt slow.
+ * towerRate: towers fire this many times as often, which keeps the game as hard as before the
+ *   speed-up (tests/balance.test.ts holds it there).
+ * Mutable only so the balance experiments can try other values.
+ */
+export const PACE = { goblinSpeed: 3, spawnInterval: SPAWN_INTERVAL, towerRate: 1.4 };
 /** every 6th goblin of the game is a bomber */
 export const BOMBER_EVERY = 6;
 

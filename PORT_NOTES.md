@@ -28,6 +28,15 @@ The rules, numbers and look follow the pygame original. Everything below is a de
 - The tower descriptions wrap by words ("Expl / odes on touch!" before).
 - The game advances in fixed 1/60 s steps, so it plays the same on slow and fast screens.
 
+## Faster pace
+
+Goblins in the original were slow in every wave (a first-wave goblin took about 25 s to walk
+the road), so every goblin now moves 3 times its original speed (`PACE.goblinSpeed` in
+`src/core/config.ts`; the wave formula itself is unchanged). To keep the game as hard as
+before, towers fire 1.4 times as often (`PACE.towerRate`) and crossbows aim where a goblin
+will be when the bolt arrives, since a straight bolt can't turn to follow it. Goblins' steps
+quicken a little with the pace. The balance tests below were rerun at the new pace.
+
 ## Additions
 
 - Pause (P, Esc or the button), restart from the pause screen, gentle sound effects (see the README) and a mute button.
@@ -41,14 +50,14 @@ The rules, numbers and look follow the pygame original. Everything below is a de
 
 ## Difficulty
 
-Measured with the same simple bot on both versions (16 games each; "8 towers" means it buys
-8 towers and never replaces lost ones):
+Measured with the same simple bot on both versions ("8 towers" means it buys 8 towers and
+never replaces lost ones). The port column is at the faster pace, 12 games each:
 
 | Bot | Original | Port |
 | --- | --- | --- |
 | builds nothing | loses at wave 3 | loses at wave 3 |
 | 8 towers | loses at wave 7-9 | loses at wave 8-10 |
-| 12 towers | loses at wave 7-10 | wins about half |
+| 12 towers | loses at wave 7-10 | wins about half (7 of 12) |
 | keeps building | wins 5 of 8 | wins every game |
 
 The port is a little kinder, mostly because shots now land on the fastest goblins. The

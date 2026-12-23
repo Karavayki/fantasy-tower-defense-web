@@ -9,7 +9,9 @@ from reaching the gate. Written in TypeScript with [PixiJS](https://pixijs.com/)
 for example GitHub Pages.
 
 The game plays like the original: the same board, road, towers, prices, waves and goblin
-stats (checked against numbers exported from the Python code). The pictures are redrawn from
+stats (checked against numbers exported from the Python code), at a quicker pace: goblins run
+three times as fast as in the original and towers fire 1.4 times as often, so a game moves
+along but is just as hard. The pictures are redrawn from
 scratch in the original's style: the same shapes and colours, with soft shading, clean
 outlines and small details. A few bugs are fixed; see [PORT_NOTES.md](PORT_NOTES.md).
 

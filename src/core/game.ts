@@ -5,7 +5,7 @@ import {
   BOMBER_EVERY,
   C,
   PANEL_X,
-  SPAWN_INTERVAL,
+  PACE,
   STARTING_GOLD,
   STARTING_LIVES,
   TOTAL_WAVES,
@@ -277,11 +277,11 @@ export class Game {
     const bomber = this.spawnCount % BOMBER_EVERY === 0;
     let e: Enemy;
     if (this.rng.random() < cfg.flyerRatio) {
-      e = new Enemy({ hp: Math.trunc(cfg.hp * 0.8), speed: Math.trunc(cfg.speed * cfg.flyerSpeedMult), reward: cfg.reward + 2, kind: "flyer", bomber }, this.rng);
+      e = new Enemy({ hp: Math.trunc(cfg.hp * 0.8), speed: Math.trunc(cfg.speed * cfg.flyerSpeedMult) * PACE.goblinSpeed, reward: cfg.reward + 2, kind: "flyer", bomber }, this.rng);
     } else {
       const laser = !bomber && this.rng.random() < cfg.laserRatio;
       e = new Enemy(
-        { hp: cfg.hp, speed: Math.trunc(cfg.speed * cfg.walkerSpeedMult), reward: cfg.reward + (laser ? 2 : 0), jumpFreqMult: cfg.walkerJumpMult, bomber, laser },
+        { hp: cfg.hp, speed: Math.trunc(cfg.speed * cfg.walkerSpeedMult) * PACE.goblinSpeed, reward: cfg.reward + (laser ? 2 : 0), jumpFreqMult: cfg.walkerJumpMult, bomber, laser },
         this.rng,
       );
     }
@@ -296,7 +296,7 @@ export class Game {
       if (this.spawnTimer <= 0) {
         this.spawn();
         this.toSpawn--;
-        this.spawnTimer = SPAWN_INTERVAL;
+        this.spawnTimer = PACE.spawnInterval;
       }
     }
 

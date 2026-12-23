@@ -1,5 +1,5 @@
 /** Goblins, shots, towers and the airship: rules only, no drawing (from entities.py). */
-import { COLS, HEADER_H, PANEL_X, PATH_WAYPOINTS, ROWS, SH, TOWER_DEFS, type RGB, type TowerDef, type TowerKind } from "./config";
+import { COLS, HEADER_H, PACE, PANEL_X, PATH_WAYPOINTS, ROWS, SH, TOWER_DEFS, type RGB, type TowerDef, type TowerKind } from "./config";
 import { type Cell, PATH_LEN_AT, PATH_PX, gridToPixel, groundDist, inGrid, isPath, pixelToGrid } from "./iso";
 import type { Rng } from "./rng";
 
@@ -131,7 +131,8 @@ export class Enemy {
       }
     }
 
-    this.walkPhase += dt * 5.2;
+    // steps quicken with the faster pace, but not all the way, so legs don't blur
+    this.walkPhase += dt * 5.2 * Math.sqrt(PACE.goblinSpeed);
     this.pulsePhase += dt * 4.0;
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
 
@@ -160,6 +161,31 @@ export class Enemy {
   }
 
   /** Plan one or two steps onto free grass next to the current corner, then the same way back. */
+  /**
+   * Where this goblin's feet will be after `t` seconds if it keeps to the road (a detour or
+   * a jump can make that wrong; it is only for aiming).
+   */
+  predict(t: number): [number, number] {
+    if (this.detour.length || this.reachedEnd) return [this.x, this.y];
+    let x = this.x;
+    let y = this.y;
+    let left = this.speed * t;
+    for (let i = this.waypointIdx + 1; i < PATH_PX.length && left > 0; i++) {
+      const [tx, ty] = PATH_PX[i];
+      const d = Math.hypot(tx - x, ty - y);
+      if (left >= d) {
+        x = tx;
+        y = ty;
+        left -= d;
+      } else {
+        x += ((tx - x) / d) * left;
+        y += ((ty - y) / d) * left;
+        left = 0;
+      }
+    }
+    return [x, y];
+  }
+
   startDetour(towerCells: ReadonlySet<number>, rng: Rng): void {
     const [col, row] = PATH_WAYPOINTS[this.waypointIdx];
     const free = (c: number, r: number): Cell[] => {
@@ -275,6 +301,14 @@ export class Projectile {
     this.firedBy = firedBy;
     this.radius = this.splash > 0 ? 5 : 3;
     if (this.pierce) {
+      // a straight bolt can't turn, so aim where the goblin will be when the bolt gets there
+      const lift = target.y - target.visualY;
+      for (let i = 0, t = 0; i < 4; i++) {
+        t = Math.hypot(this.aimX - sx, this.aimY - sy) / this.speed;
+        const [px, py] = target.predict(t);
+        this.aimX = px;
+        this.aimY = py - lift;
+      }
       const d = Math.hypot(this.aimX - sx, this.aimY - sy) || 1;
       this.vx = (this.aimX - sx) / d;
       this.vy = (this.aimY - sy) / d;
@@ -432,7 +466,7 @@ export class Tower {
     if (this.cooldown > 0) return null;
     const target = this.findTarget(enemies);
     if (!target) return null;
-    this.cooldown = this.def.fireRate;
+    this.cooldown = this.def.fireRate / PACE.towerRate;
     return this.fire(target);
   }
 
@@ -529,7 +563,7 @@ export class Airship extends Tower {
       const target = this.findTarget(enemies);
       if (target) {
         shot = this.fire(target);
-        this.cooldown = this.def.fireRate;
+        this.cooldown = this.def.fireRate / PACE.towerRate;
       }
     }
     return { shot, clone };
