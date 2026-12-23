@@ -198,6 +198,24 @@ test("touch: the first tap aims and shows the reach, a second tap builds", async
   await shot(page, "41_touch_play");
 });
 
+test("goblins run at the faster pace: 3 times the original's speed", async ({ page }) => {
+  await boot(page, "seed=2&manual=1");
+  await page.keyboard.press("Space");
+  // the first goblin of wave 1, and how far it walks in one second on the road
+  await run(page, (h) => {
+    for (let i = 0; i < 600 && !h.game.enemies.length; i++) h.advance(1);
+  });
+  const [speed, walked] = (await run(page, (h) => {
+    const e = h.game.enemies[0];
+    e.detour.length = 0;
+    const p0 = e.progress;
+    h.advance(60, 60);
+    return [e.speed, e.progress - p0];
+  })) as [number, number];
+  expect(speed).toBe(43 * 3); // the original's first wave walked at 43 px/s
+  expect(walked).toBeGreaterThan(43 * 3 * 0.9);
+});
+
 test("all ten waves play and draw, to the victory screen (bot)", async ({ page }) => {
   test.setTimeout(900_000);
   await boot(page, "seed=4&manual=1");
