@@ -74,3 +74,25 @@ export const PATH_LEN_AT: readonly number[] = (() => {
   return out;
 })();
 export const PATH_LEN = PATH_LEN_AT[PATH_LEN_AT.length - 1];
+
+/**
+ * The gate the goblins head for: it stands on the board's edge where the road leaves it, with a
+ * post on each side of the road (back post first), so the goblins walk through it.
+ */
+export function gatePosts(): { x: number; y: number; posts: [[number, number], [number, number]] } {
+  const n = PATH_WAYPOINTS.length;
+  const [ac, ar] = PATH_WAYPOINTS[n - 2];
+  const [bc, br] = PATH_WAYPOINTS[n - 1];
+  const dc = Math.sign(bc - ac);
+  const dr = Math.sign(br - ar);
+  // the middle of the edge between the last road tile on the board and the first one off it
+  const ec = bc - dc * 0.5;
+  const er = br - dr * 0.5;
+  const [x, y] = gridToPixel(ec, er);
+  // across the road is a quarter turn on the grid; the posts stand just outside its edges
+  const k = 0.55;
+  const a = gridToPixel(ec - dr * k, er + dc * k);
+  const b = gridToPixel(ec + dr * k, er - dc * k);
+  const posts: [[number, number], [number, number]] = a[1] <= b[1] ? [a, b] : [b, a];
+  return { x, y, posts };
+}

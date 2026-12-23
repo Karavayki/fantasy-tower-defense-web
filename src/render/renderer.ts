@@ -99,7 +99,8 @@ export class Renderer {
       const lift = Math.max(0, e.lift);
       const k = Math.max(0.25, 1 - lift / 40);
       const sw = Math.max(6, e.radius * 3.5 * k);
-      this.put("shadow", e.x, e.y + e.radius / 2, { scaleX: sw / 64, scaleY: (sw / 3) / 24, alpha: 0.5 * k + 0.15 });
+      // on the middle of the road, under the feet
+      this.put("shadow", e.x, e.y + 2, { scaleX: sw / 64, scaleY: (sw / 3) / 24, alpha: 0.5 * k + 0.15 });
     }
     for (const a of game.airships) this.put("shadow", a.x, a.y + 6, { scaleX: 38 / 64, scaleY: 14 / 24, alpha: 0.45 });
   }

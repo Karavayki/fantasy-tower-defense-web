@@ -20,6 +20,12 @@ The rules, numbers and look follow the pygame original. Everything below is a de
   the side panel.
 - **Bombers hit airships where they fly**, not where they were built (an airship far away
   could be destroyed by a bomber falling next to its old building tile, and one overhead was safe).
+- **Walking goblins stand on the road.** The original drew a goblin's body on the middle of
+  the road, so its legs reached half a tile towards the viewer and it looked as if it walked
+  beside the road. The body now sits 22 px above that spot (`WALKER_BODY`), so the feet and
+  shadow are on the road's middle. Airship touches still use the original's height.
+- **The gate stands across the road** where it leaves the board, a post on each side, so the
+  goblins walk through it (it stood along the road before, turned 90 degrees).
 - **Flying goblins are drawn above the towers** (they were sorted with things on the ground).
 - **A goblin's detour off the road goes back the way it came**, instead of cutting a diagonal
   that could pass through a tower.

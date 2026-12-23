@@ -5,7 +5,7 @@
  */
 import { C, COLS, ISO_HH, ISO_HW, PATH_WAYPOINTS, ROWS, TILE_H, TOWER_DEFS, TOWER_KEYS, type RGB, type TowerKind } from "../core/config";
 import { BASE_H, TWR_HH, TWR_HW } from "../core/entities";
-import { gridToPixel, isPath } from "../core/iso";
+import { gatePosts, gridToPixel, isPath } from "../core/iso";
 import { Rng } from "../core/rng";
 import { AtlasBuilder } from "./atlas";
 
@@ -314,41 +314,40 @@ function drawCave(g: G): void {
   g.restore();
 }
 
-/** A small wooden gate with a flag where the road leaves the board on the right (what the goblins are after). */
+/**
+ * A small wooden gate with a flag where the road leaves the board (what the goblins are after).
+ * Its two posts stand on either side of the road and its beam spans it, so goblins walk through.
+ */
 function drawGate(g: G): void {
-  const [x, y] = gridToPixel(PATH_WAYPOINTS[PATH_WAYPOINTS.length - 1][0], PATH_WAYPOINTS[PATH_WAYPOINTS.length - 1][1]);
-  g.save();
-  g.translate(x - 8, y - 2);
+  const { x, y, posts } = gatePosts();
   const wood: RGB = [150, 100, 55];
   const stone = C.stone;
-  // two stone posts along the road's edges (the road runs to the lower right here)
-  for (const [px, py] of [
-    [-12, -6],
-    [12, 6],
-  ]) {
-    isoBlock(g, px, py, 26, 5, 2.5, shade(stone, 1.1), shade(stone, 0.75), shade(stone, 0.55));
-    // small roof cap
-    isoBlock(g, px, py - 26, 3, 6.5, 3.3, [170, 70, 60], [130, 50, 45], [110, 40, 38]);
-  }
-  // a wooden beam across the top
+  const H = 26;
+  g.save();
+  g.translate(x, y);
+  const [back, front] = posts.map(([px, py]) => [px - x, py - y] as [number, number]);
+  const post = ([px, py]: [number, number]) => {
+    isoBlock(g, px, py, H, 5, 2.5, shade(stone, 1.1), shade(stone, 0.75), shade(stone, 0.55));
+    isoBlock(g, px, py - H, 3, 6.5, 3.3, [170, 70, 60], [130, 50, 45], [110, 40, 38]); // roof cap
+  };
+  post(back);
+  // the beam across the road, from post top to post top
+  const top = (p: [number, number]): [number, number] => [p[0], p[1] - H + 2];
+  stroke(g, [top(back), top(front)], css(shade(wood, 0.7)), 4);
+  stroke(g, [[back[0], back[1] - H + 1], [front[0], front[1] - H + 1]], css(wood), 2);
+  // a little flag on the middle of the beam
+  const mx = (back[0] + front[0]) / 2;
+  const my = (back[1] + front[1]) / 2 - H + 1;
   stroke(g, [
-    [-12, -30],
-    [12, -18],
-  ], css(shade(wood, 0.7)), 4);
-  stroke(g, [
-    [-12, -31],
-    [12, -19],
-  ], css(wood), 2);
-  // a little flag
-  stroke(g, [
-    [0, -25],
-    [0, -44],
+    [mx, my],
+    [mx, my - 19],
   ], "rgb(80,60,40)", 1.2);
   fillPoly(g, [
-    [0, -44],
-    [12, -40],
-    [0, -36],
+    [mx, my - 19],
+    [mx + 12, my - 15],
+    [mx, my - 11],
   ], "rgb(80,140,255)", "rgb(40,70,160)", 0.8);
+  post(front);
   g.restore();
 }
 

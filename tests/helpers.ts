@@ -1,5 +1,5 @@
 import { STEP, type TowerKind } from "../src/core/config";
-import { Enemy, type EnemyOpts } from "../src/core/entities";
+import { Enemy, type EnemyOpts, WALKER_BODY } from "../src/core/entities";
 import { Game } from "../src/core/game";
 import { PATH_PX } from "../src/core/iso";
 
@@ -24,7 +24,7 @@ export function goblin(g: Game, x: number, y: number, o: Partial<EnemyOpts> = {}
   const e = new Enemy({ hp: 100, speed: 0, reward: 7, ...o }, g.rng);
   e.x = x;
   e.y = y;
-  e.visualY = e.kind === "flyer" ? y - 32 : y;
+  e.visualY = e.kind === "flyer" ? y - 32 : y - WALKER_BODY;
   e.jumpTimer = 1e9; // no jumping unless a test asks for it
   g.enemies.push(e);
   return e;

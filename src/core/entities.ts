@@ -5,6 +5,12 @@ import type { Rng } from "./rng";
 
 // --- goblins -------------------------------------------------------------------
 export const FLY_HEIGHT = 32; // flyers float this far above the road
+/**
+ * A walker's body centre is this far above the spot on the road it stands on, so its feet
+ * touch the middle of the road (the original drew the body there, which put the feet half a
+ * tile towards the viewer).
+ */
+export const WALKER_BODY = 22;
 export const FLY_BOB = 5;
 export const MAX_JUMP = 26; // walker jump height
 export const JUMP_SPEED = 5.5; // rad/s, a jump takes about 0.57 s
@@ -72,7 +78,7 @@ export class Enemy {
     this.radius = this.kind === "flyer" ? 9 : 10;
     this.pulsePhase = rng.uniform(0, Math.PI * 2);
     [this.x, this.y] = PATH_PX[0];
-    this.visualY = this.y;
+    this.visualY = this.y - WALKER_BODY;
     this.walkPhase = rng.uniform(0, Math.PI * 2);
     this.jumpTimer = rng.uniform(3.5, 9.0) / this.jumpFreqMult;
     this.flyPhase = rng.uniform(0, Math.PI * 2);
@@ -82,6 +88,11 @@ export class Enemy {
 
   get wandering(): boolean {
     return this.detour.length > 0;
+  }
+
+  /** The height the original measured airship touches at (ground minus lift), so they work as before. */
+  get airY(): number {
+    return this.y - this.lift;
   }
 
   /** How high above the ground the goblin is right now. */
@@ -153,7 +164,7 @@ export class Enemy {
           this.jumpHeight = 0;
         }
       }
-      this.visualY = this.y - this.jumpHeight;
+      this.visualY = this.y - WALKER_BODY - this.jumpHeight;
     } else {
       this.flyPhase += dt * 1.6;
       this.visualY = this.y - FLY_HEIGHT - Math.sin(this.flyPhase) * FLY_BOB;
@@ -585,7 +596,7 @@ export class Airship extends Tower {
     for (const e of enemies) {
       if (!e.alive) continue;
       if (e.kind === "walker" && e.jumpHeight <= JUMP_HITS_AIRSHIP) continue;
-      if (Math.hypot(e.x - this.x, e.visualY - this.visualY) < Airship.COLL_RADIUS) return e;
+      if (Math.hypot(e.x - this.x, e.airY - this.visualY) < Airship.COLL_RADIUS) return e;
     }
     return null;
   }
@@ -595,7 +606,7 @@ export class Airship extends Tower {
     this.alive = false;
     const kills: Enemy[] = [];
     for (const e of enemies)
-      if (e.alive && Math.hypot(e.x - this.x, e.visualY - this.visualY) < Airship.EXPL_RADIUS && e.takeDamage(Airship.EXPL_DAMAGE)) kills.push(e);
+      if (e.alive && Math.hypot(e.x - this.x, e.airY - this.visualY) < Airship.EXPL_RADIUS && e.takeDamage(Airship.EXPL_DAMAGE)) kills.push(e);
     return kills;
   }
 }

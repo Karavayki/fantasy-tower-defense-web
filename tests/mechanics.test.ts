@@ -1,7 +1,7 @@
 /** Rules, one by one: building, input, waves, goblins, towers, shots, bombers, lasers, airships. */
 import { describe, expect, it } from "vitest";
 import { BOMBER_EVERY, PACE, PANEL_X, SPAWN_INTERVAL, STARTING_GOLD, STARTING_LIVES, TOTAL_WAVES, TOWER_DEFS, TOWER_KEYS, waveConfig } from "../src/core/config";
-import { Airship, Enemy, FLY_HEIGHT, MAX_JUMP, Projectile, TUNING, Tower, segPointDist } from "../src/core/entities";
+import { Airship, Enemy, FLY_HEIGHT, MAX_JUMP, Projectile, TUNING, Tower, WALKER_BODY, segPointDist } from "../src/core/entities";
 import { MAX_PARTICLES } from "../src/core/fx";
 import { Game, MAX_AIRSHIPS } from "../src/core/game";
 import { PATH_LEN, PATH_PX, cellKey, gridToPixel, groundDist, isPath, pixelToGrid, rangeEllipse } from "../src/core/iso";
@@ -365,7 +365,7 @@ describe("goblins", () => {
     for (let i = 0; i < 60 * 20; i++) {
       g.update(DT);
       expect(w.jumpHeight).toBeLessThanOrEqual(MAX_JUMP);
-      expect(w.visualY).toBeCloseTo(w.y - w.jumpHeight, 9);
+      expect(w.visualY).toBeCloseTo(w.y - WALKER_BODY - w.jumpHeight, 9);
       expect(f.y - f.visualY).toBeGreaterThanOrEqual(FLY_HEIGHT - 5 - 1e-9);
       expect(f.y - f.visualY).toBeLessThanOrEqual(FLY_HEIGHT + 5 + 1e-9);
       if (w.jumpHeight > 20) jumped++;
@@ -534,7 +534,7 @@ describe("towers and shots", () => {
     quietWave(g);
     const t = new Tower(2, 4, "crossbow");
     const line = [0, 1, 2, 3].map((i) => goblin(g, t.x + 30 + i * 18, t.y - 27, { hp: 100 }));
-    g.projectiles.push(new Projectile(t.x, t.y - 27, line[0], TOWER_DEFS.crossbow, "crossbow", t));
+    g.projectiles.push(new Projectile(t.x, t.y - 27 - WALKER_BODY, line[0], TOWER_DEFS.crossbow, "crossbow", t)); // level with their bodies
     run(g, 1);
     for (const e of line) expect(e.hp).toBe(100 - 25);
   });
