@@ -40,26 +40,30 @@ and how far it reaches, and tap it again to build. Leaving the tab pauses a wave
 
 ### Sound
 
-Gentle, unobtrusive sound effects made in the browser with the Web Audio API (no sound files,
-so nothing to license). They are meant to sit under the game, not on top of it, and to stay
-pleasant through a long wave:
+Gentle, unobtrusive sound effects made from real recordings: bows and swooshes, latches,
+drums and timpani for the guns and blasts, goblin yelps and laughs, wooden clicks for the
+buttons and small orchestral and mallet stings for the end of a game. They are meant to sit
+under the game, not on top of it, and to stay pleasant through a long wave:
 
-- **No arcade or 8-bit sounds.** Only soft sine and triangle tones and filtered noise; no
-  square or sawtooth waves, no "pew" sweeps, no wobbling vibrato. A touch of soft room echo
-  smooths everything.
-- **Quiet where it repeats.** Shots and hits are short, muffled taps and puffs, the quietest
-  sounds in the game; each repeat is spaced out and at most four sounds start together.
-- **Each tower has its own voice:** a pebble-like tick (machine gun), a bowstring pluck
-  (elf archer), a wooden thock (crossbow), a muffled pof (rifleman), a deep soft thump
-  (artillery), a breathy puff (airship).
-- **Moments:** a soft poof and a warm mallet note when a goblin falls, a rounded rumble for
-  blasts, a thin shimmer for a laser goblin, stones tumbling when a tower is lost, two low
-  notes when a goblin gets through, a far-off horn when a wave starts and soft bells when it
-  is cleared or the game is won.
+- **No arcade or 8-bit sounds.** Every recording is softened (low-passed), short and faded
+  out, and a touch of soft room echo smooths everything.
+- **No two repeats alike.** Most sounds have several recorded takes (the machine gun, the
+  goblins' yelps and the bow swooshes six each); every play picks a different take from the
+  last one and nudges its pitch and level a little.
+- **Quiet where it repeats.** Shots and hits are the quietest sounds in the game; each repeat
+  is spaced out and at most four sounds start together.
+- **Each tower has its own voice:** a muffled drum tap now and then followed by spent casings
+  falling on grass (machine gun), a bow's swoosh (elf archer), a latch's click and a swoosh
+  (crossbow), a distant crack (rifleman), a deep drum thump (artillery), a low tom (airship).
+
+The takes are built by `tools/build_sfx.py` from two free libraries, the **Oculus Audio Pack 01**
+by Oculus VR, LLC (CC BY 4.0) and **VCSL**, the Versilian Community Sample Library (CC0); see
+[public/sfx/CREDITS.md](public/sfx/CREDITS.md) for the credits and the files used. They load
+after the first click, tap or key press; until then, or if they can't load, the game plays its
+built-in synthesized versions (soft sine and triangle tones and filtered noise).
 
 **M** or the speaker button turns sound off and on; the choice is kept in the browser's local
-storage. Browsers start audio only after the first click, tap or key press. The tests hold the
-recipes to these rules (round waveforms only, no hard starts, no wobble, quiet repeats).
+storage. The tests check every take, its credit, that repeats differ, and that nothing is loud.
 
 ## How it is built
 
@@ -113,6 +117,10 @@ The build uses relative paths, so `dist/` also works from any other static host 
 
 ## License and credit
 
-MIT, see `LICENSE`. Game design and the original pygame implementation by Andrei Kuznetsov;
-this port and its redrawn art are by Andrei Kuznetsov too. The font is DejaVu Sans (Bitstream
-Vera license, free to redistribute).
+The code is MIT, see `LICENSE`. Game design and the original pygame implementation by Andrei
+Kuznetsov; this port and its redrawn art are by Andrei Kuznetsov too. The font is DejaVu Sans
+(Bitstream Vera license, free to redistribute). The sound effects in `public/sfx` keep their own
+licences: they are made from "Oculus Audio Pack 01" by Oculus VR, LLC
+(https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under
+CC BY 4.0 and changed (trimmed, mixed, filtered, re-pitched, re-encoded), and from VCSL by
+Versilian Studios (CC0); details in [public/sfx/CREDITS.md](public/sfx/CREDITS.md).

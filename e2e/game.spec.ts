@@ -31,8 +31,14 @@ interface Hooks {
   };
   paused: boolean;
   auditLog: string[];
-  sfx: { played: string[]; muted: boolean; ctx: { state: string } | null };
-  measureSound(name: string, step?: number): Promise<{ peak: number; rms: number; audible: number; length: number }>;
+  sfx: {
+    played: string[];
+    muted: boolean;
+    ctx: { state: string } | null;
+    drain(cues: { name: string; pan: number; step: number }[]): void;
+    bank: { buffers: Map<string, unknown>; has(n: string): boolean; lastPlayed: Map<string, { file: string; rate: number; level: number }> };
+  };
+  measureSound(name: string, step?: number, synth?: boolean): Promise<{ peak: number; rms: number; audible: number; length: number; source: string }>;
   advance(n: number, every?: number): void;
   pagePoint(x: number, y: number): [number, number];
   stats(): { sprites: number; graphics: number };
@@ -338,26 +344,52 @@ const ALL_SOUNDS = [
   "airshipBoom", "airshipClone", "leak", "build", "nope", "select", "waveStart", "waveClear", "pause", "unpause", "gameover", "victory",
 ];
 
-test("every sound renders in the browser: audible, soft and short", async ({ page }) => {
+const STINGS = new Set(["waveStart", "waveClear", "gameover", "victory"]);
+
+test("every sound renders in the browser: audible, soft and short (recorded takes and the built-in versions)", async ({ page }) => {
   await boot(page);
-  const res = (await page.evaluate(async (names) => {
-    const h = (window as unknown as { __td: Hooks }).__td;
-    const out: Record<string, { peak: number; rms: number; audible: number; length: number }> = {};
-    for (const n of names) out[n] = await h.measureSound(n, 3);
-    return out;
-  }, ALL_SOUNDS)) as Record<string, { peak: number; rms: number; audible: number; length: number }>;
-  fs.writeFileSync(`${OUT}/sounds.json`, JSON.stringify(res, null, 1));
-  for (const n of ALL_SOUNDS) {
-    expect(res[n].peak, `${n} is audible`).toBeGreaterThan(0.01);
-    expect(res[n].peak, `${n} is soft`).toBeLessThan(0.6);
-    expect(res[n].audible, `${n} is short`).toBeLessThan(1.7);
+  for (const synth of [false, true]) {
+    const res = (await page.evaluate(
+      async ([names, syn]) => {
+        const h = (window as unknown as { __td: Hooks }).__td;
+        const out: Record<string, { peak: number; rms: number; audible: number; length: number; source: string }> = {};
+        for (const n of names as string[]) out[n] = await h.measureSound(n, 3, syn as boolean);
+        return out;
+      },
+      [ALL_SOUNDS, synth] as const,
+    )) as Record<string, { peak: number; rms: number; audible: number; length: number; source: string }>;
+    fs.writeFileSync(`${OUT}/sounds${synth ? "_synth" : ""}.json`, JSON.stringify(res, null, 1));
+    for (const n of ALL_SOUNDS) {
+      expect(res[n].source, `${n} source`).toBe(synth ? "synth" : "sample");
+      expect(res[n].peak, `${n} is audible`).toBeGreaterThan(0.01);
+      expect(res[n].peak, `${n} is soft`).toBeLessThan(0.6);
+      expect(res[n].audible, `${n} is short`).toBeLessThan(STINGS.has(n) ? 4 : 1.7);
+    }
+    // frequent sounds are the quietest: a machine gun tick never beats a wave fanfare
+    expect(res.shotMg.peak).toBeLessThan(res.waveClear.peak * 1.5);
+    // shots and hits are kept deliberately quiet (they repeat a lot), but none gets lost
+    const peaks = ALL_SOUNDS.map((n) => res[n].peak);
+    expect(Math.max(...peaks) / Math.min(...peaks), "loudest vs quietest").toBeLessThan(12);
+    expect(Math.max(...peaks), "nothing loud").toBeLessThan(0.25);
   }
-  // frequent sounds are the quietest: a machine gun tick never beats a wave fanfare
-  expect(res.shotMg.peak).toBeLessThan(res.waveClear.peak * 1.5);
-  // shots and hits are kept deliberately quiet (they repeat a lot), but none gets lost
-  const peaks = ALL_SOUNDS.map((n) => res[n].peak);
-  expect(Math.max(...peaks) / Math.min(...peaks), "loudest vs quietest").toBeLessThan(12);
-  expect(Math.max(...peaks), "nothing loud").toBeLessThan(0.25);
+});
+
+test("the recorded takes load after the first key press, and no two repeats sound alike", async ({ page }) => {
+  await boot(page);
+  await page.keyboard.press("Digit2"); // the gesture that lets audio start
+  await run(page, (h) => h.advance(1));
+  await expect.poll(() => run(page, (h) => h.sfx.ctx?.state ?? "none"), { timeout: 5000 }).toBe("running");
+  await expect.poll(() => run(page, (h) => h.sfx.bank.buffers.size), { timeout: 60_000 }).toBeGreaterThan(80);
+  for (const n of ALL_SOUNDS) expect(await run(page, (h, a) => h.sfx.bank.has(a), n), n).toBe(true);
+  const plays: { file: string; rate: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    await run(page, (h) => h.sfx.drain([{ name: "pop", pan: 0, step: 1 }]));
+    plays.push((await run(page, (h) => h.sfx.bank.lastPlayed.get("pop"))) as { file: string; rate: number });
+    await page.waitForTimeout(130); // past the sound's cooldown
+  }
+  for (let i = 1; i < plays.length; i++) expect(plays[i].file, `play ${i}`).not.toBe(plays[i - 1].file);
+  expect(new Set(plays.map((p) => p.file)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set(plays.map((p) => p.rate.toFixed(3))).size).toBeGreaterThan(8);
 });
 
 test("sounds play on real input; M and the sound button mute them (remembered after a reload)", async ({ page }) => {

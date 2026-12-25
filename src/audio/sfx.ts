@@ -1,6 +1,8 @@
 /** Glue between the game's sound cues and the speakers. */
 import { SOUND_NAMES, type SoundCue, type SoundName } from "../core/sounds";
+import { SampleBank } from "./bank";
 import { type MuteStore, SoundBoard } from "./board";
+import { SAMPLES } from "./samples";
 import { masterChain, playRecipe } from "./synth";
 
 /** overall level: sounds should sit under the game, never on top of it */
@@ -8,6 +10,8 @@ export const VOLUME = 1.0;
 
 export class Sfx {
   board: SoundBoard;
+  /** recorded takes; sounds whose takes haven't loaded use the synthesized versions */
+  bank = new SampleBank();
   ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   /** names of the sounds that were let through, newest last (for tests and the curious) */
@@ -25,6 +29,7 @@ export class Sfx {
         if (!AC) return;
         this.ctx = new AC();
         this.master = masterChain(this.ctx, VOLUME);
+        void this.bank.load(this.ctx);
       }
       if (this.ctx.state === "suspended") void this.ctx.resume();
     } catch {
@@ -47,19 +52,43 @@ export class Sfx {
       if (!this.board.accept(cue, now)) continue;
       this.played.push(cue.name);
       if (this.played.length > 300) this.played.splice(0, 100);
-      if (this.ctx && this.master && this.ctx.state === "running")
-        playRecipe(this.ctx, this.master, cue.name, { t: this.ctx.currentTime + 0.005, pan: cue.pan, step: cue.step, rnd: Math.random });
+      if (this.ctx && this.master && this.ctx.state === "running") {
+        const t = this.ctx.currentTime + 0.005;
+        if (!this.bank.play(this.ctx, this.master, cue.name, t, cue.pan)) playRecipe(this.ctx, this.master, cue.name, { t, pan: cue.pan, step: cue.step, rnd: Math.random });
+      }
     }
     cues.length = 0;
   }
 }
 
-/** Render one sound offline and measure it (used by the browser tests). */
-export async function measureSound(name: SoundName, step = 1): Promise<{ peak: number; rms: number; audible: number; length: number }> {
+const measureBank = new SampleBank("sfx/", () => 0.5);
+
+export interface SoundMeasure {
+  peak: number;
+  rms: number;
+  /** seconds until the sound falls silent */
+  audible: number;
+  length: number;
+  /** "sample" for a recorded take, "synth" for the built-in version */
+  source: "sample" | "synth";
+}
+
+/**
+ * Render one sound offline and measure it (used by the browser tests). With `synth`, the
+ * built-in synthesized version; otherwise a recorded take (the middle one), as the game plays it.
+ */
+export async function measureSound(name: SoundName, step = 1, synth = false): Promise<SoundMeasure> {
   const rate = 44100;
-  const ctx = new OfflineAudioContext(2, rate * 2, rate);
+  const ctx = new OfflineAudioContext(2, rate * 5, rate);
   const master = masterChain(ctx, VOLUME);
-  const length = playRecipe(ctx, master, name, { t: 0.01, pan: 0, step, rnd: () => 0.5, pitch: 1 });
+  let length = 0;
+  let source: "sample" | "synth" = "synth";
+  if (!synth && SAMPLES[name]) {
+    await measureBank.load(ctx); // decoded once; AudioBuffers work in any context
+    length = measureBank.play(ctx, master, name, 0.01, 0);
+    if (length) source = "sample";
+  }
+  if (!length) length = playRecipe(ctx, master, name, { t: 0.01, pan: 0, step, rnd: () => 0.5, pitch: 1 });
   const buf = await ctx.startRendering();
   const d = buf.getChannelData(0);
   let peak = 0;
@@ -71,7 +100,7 @@ export async function measureSound(name: SoundName, step = 1): Promise<{ peak: n
     sum += a * a;
     if (a > 0.003) lastLoud = i;
   }
-  return { peak, rms: Math.sqrt(sum / d.length), audible: lastLoud / rate, length };
+  return { peak, rms: Math.sqrt(sum / d.length), audible: lastLoud / rate, length, source };
 }
 
 export { SOUND_NAMES };
