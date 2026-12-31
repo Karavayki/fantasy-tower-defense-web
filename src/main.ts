@@ -9,7 +9,10 @@ import { buildAtlas, drawBoard, drawChrome } from "./render/art";
 import { SCALE } from "./render/atlas";
 import { Renderer } from "./render/renderer";
 import { loadFonts } from "./render/text";
+import { countVisit, reached, watchPlay } from "./visits";
 import "./style.css";
+
+countVisit("/fantasy-tower-defense-web/", "Fantasy Tower Defense");
 
 const GAME_KEYS = new Set(["Space", "Enter", "NumpadEnter", "Escape", "KeyP", "KeyR", "KeyM"]);
 
@@ -168,6 +171,14 @@ async function main() {
     classes: { Enemy, Tower, Airship },
   };
   (window as unknown as { __td: typeof hooks }).__td = hooks;
+
+  watchPlay("fantasy-tower-defense-web", "Fantasy Tower Defense", () => {
+    const marks = reached("wave", game.wave, [3, 5, 8, 10]);
+    if (game.state === "gameover") marks.push(["game-over", "game over"]);
+    if (game.state === "victory") marks.push(["won", "won the game"]);
+    // building before the first wave is not play yet; between waves it is
+    return { playing: game.state === "playing" || (game.state === "build" && game.wave > 0), marks };
+  });
 
   let last = performance.now();
   const tick = (now: number) => {

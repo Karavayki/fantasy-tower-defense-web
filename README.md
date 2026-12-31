@@ -80,6 +80,9 @@ storage. The tests check every take, its credit, that repeats differ, and that n
 Everything in `src/core` is plain TypeScript with no browser or PixiJS code, so the tests run
 headless in Node. `src/render` reads the game state and draws it; it never changes the rules.
 
+The live site counts visits anonymously with [GoatCounter](https://www.goatcounter.com/) (`src/visits.ts`, no
+cookies). Local copies and automated tests send nothing.
+
 ## Tests
 
     npm test             # rules, parity with the original, balance, sound, soak (about 15 s)
